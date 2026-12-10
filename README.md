@@ -36,7 +36,7 @@
 ## 安装与运行
 
 ```bash
-git clone https://github.com/<your-name>/lceda-design-review-agent.git
+git clone https://github.com/Just4Chen/lceda-design-review-agent.git
 cd lceda-design-review-agent
 npm test          # 全部单元测试 + T2 离线真实夹具审查（无需客户端）
 npm run test:t1   # T1 冒烟（需本机 V4.1.70+ 客户端）
@@ -93,7 +93,7 @@ npm run test:live # T1 + T3 在线测试（需 V4.1.70+ 客户端）
 
 ## 开发记录
 
-真实连续的 Commit 记录见 [提交历史](../../commits/main)。立项与里程碑见 [docs/立项书.md](docs/立项书.md)。
+真实连续的 Commit 记录见 [提交历史](https://github.com/Just4Chen/lceda-design-review-agent/commits/main)。立项与里程碑见 [docs/立项书.md](docs/立项书.md)。
 
 ## 许可证
 
@@ -103,4 +103,5 @@ MIT（见 [LICENSE](LICENSE)）。
 
 - 赛事：嘉立创EDA AI驱动硬件开发工具生态热身赛（2026.12.03 – 2027.02.12）
 - 赛道：AI Agent 赛道
+- 仓库：https://github.com/Just4Chen/lceda-design-review-agent
 - 话题：#嘉立创EDA AI生态热身赛
