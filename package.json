@@ -1,0 +1,14 @@
+{
+  "name": "lceda-design-review-agent",
+  "version": "0.1.0",
+  "description": "板鉴：嘉立创EDA 设计审查与增量改版 Agent（DSH Skill + Workflow，基于 lceda-pro CLI）",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test tests/",
+    "test:t1": "node --test tests/t1-smoke.test.js",
+    "test:t2": "node --test tests/t2-review.test.js",
+    "test:t3": "node --test tests/t3-revise.test.js"
+  }
+}

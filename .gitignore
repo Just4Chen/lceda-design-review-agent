@@ -1,0 +1,11 @@
+node_modules/
+.tmp/
+tmp/
+*.log
+.DS_Store
+# 测试运行产物（夹具工程输出）
+tests/output/
+# 本地环境配置（含密钥，勿提交）
+.env
+.env.*
+config.local.json
