@@ -7,8 +7,18 @@ import { emptySnapshot } from './schema.js';
 // ---- invoke 代码片段（async 函数体，return/await）----
 
 export const CODE_META = `
-const proj = await eda.dmt_Project.getCurrentProjectInfo();
-const schs = await eda.dmt_Schematic.getAllSchematicsInfo();
+// --path 打开工程后工程异步加载，getCurrentProjectInfo 初期可能返回空。
+// 轮询等待工程成为当前工程且图页可读（最多 ~15s），避免拿到空快照。
+let proj = null, schs = [];
+for (let i = 0; i < 30; i++) {
+  proj = await eda.dmt_Project.getCurrentProjectInfo();
+  if (proj?.uuid) {
+    await eda.dmt_Project.waitForReady(proj.uuid, 60000);
+    schs = await eda.dmt_Schematic.getAllSchematicsInfo();
+    if (schs?.length) break;
+  }
+  await new Promise(r => eda.sys_Timer.setTimeoutTimer('meta-wait-' + i + '-' + Math.random(), 500, r));
+}
 return {
   project: { uuid: proj?.uuid, name: proj?.name },
   schematics: (schs ?? []).map(s => ({ name: s.name, pages: (s.page ?? []).map(p => p.name) })),
@@ -40,6 +50,56 @@ return { csv: text };`;
 export const CODE_NETLIST = `
 const text = await eda.sch_Netlist.getNetlist('JLCEDA');
 return { text };`;
+
+// 激活原理图画布：--path 打开工程不激活任何文档，ERC/网表等画布 API 须先 openDocument
+export const CODE_ACTIVATE_SCH = `
+const schs = await eda.dmt_Schematic.getAllSchematicsInfo();
+if (!schs?.length) return { activated: false, reason: 'no-schematic' };
+const page = schs[0].page[0];
+const tabId = await eda.dmt_EditorControl.openDocument(page.uuid);
+if (!tabId) return { activated: false, reason: 'openDocument-failed' };
+const ready = await eda.dmt_EditorControl.waitForDocumentReady(tabId);
+return { activated: !!ready, schName: schs[0].name, pageName: page.name, tabId };`;
+
+// 遍历所有原理图：逐个激活画布 → 采集网表 + ERC（网表/ERC 为当前激活原理图作用域）。
+// 多原理图工程（多板/多页）必须逐图采集再合并，否则只拿到当前激活图的数据。
+// 关键：openDocument + waitForDocumentReady 后画布读模型仍异步构建，须显式延时等待，
+// 否则 getNetlist/ERC 读到空读模型（4.1.128 实测：waitForAllDocsConsistent 立即返回不等渲染）。
+export const CODE_COLLECT_ALL_SCHEMATICS = `
+const schs = await eda.dmt_Schematic.getAllSchematicsInfo();
+const results = [];
+for (const sch of (schs ?? [])) {
+  const page = sch.page?.[0];
+  if (!page) { results.push({ schName: sch.name, skipped: 'no-page' }); continue; }
+  const tabId = await eda.dmt_EditorControl.openDocument(page.uuid);
+  if (!tabId) { results.push({ schName: sch.name, skipped: 'openDocument-failed' }); continue; }
+  await eda.dmt_EditorControl.waitForDocumentReady(tabId);
+  // 等待画布读模型构建（网表/ERC 依赖渲染后的读模型）
+  await new Promise(r => eda.sys_Timer.setTimeoutTimer('render-' + sch.name + '-' + Math.random(), 3000, r));
+  let consistent = null;
+  try { consistent = await eda.sch_Document.waitForAllDocsConsistent({ timeoutMs: 60000 }); } catch (e) { consistent = { ok: false }; }
+  let netlistText = await eda.sch_Netlist.getNetlist('JLCEDA');
+  // 读模型可能仍在构建：网表为空时重试一次
+  try {
+    if (!netlistText || Object.keys(JSON.parse(netlistText).components ?? {}).length === 0) {
+      await new Promise(r => eda.sys_Timer.setTimeoutTimer('retry-' + sch.name + '-' + Math.random(), 3000, r));
+      netlistText = await eda.sch_Netlist.getNetlist('JLCEDA');
+    }
+  } catch (e) { /* 解析失败保留原文 */ }
+  let erc = [];
+  try { erc = await eda.sch_Drc.check(true, false, true); } catch (e) { erc = []; }
+  results.push({ schName: sch.name, pageName: page.name, consistent, netlistText, erc });
+}
+return { results };`;
+
+// 激活 PCB 画布（尽力而为：空板/无 PCB 时 DRC 不可用，记录后跳过）
+export const CODE_ACTIVATE_PCB = `
+const pcbs = await eda.dmt_Pcb.getAllPcbsInfo();
+if (!pcbs?.length) return { activated: false, reason: 'no-pcb' };
+const tabId = await eda.dmt_EditorControl.openDocument(pcbs[0].uuid);
+if (!tabId) return { activated: false, reason: 'openDocument-failed' };
+const ready = await eda.dmt_EditorControl.waitForDocumentReady(tabId);
+return { activated: !!ready, pcbName: pcbs[0].name, tabId };`;
 
 // ---- 纯映射函数 ----
 
@@ -192,6 +252,29 @@ export function netlistToParts(json) {
   return { components, nets: [...netMap.values()] };
 }
 
+/**
+ * 合并多原理图的网表部件：元件按位号去重，网络按名合并引脚。
+ * @param {Array<{components: any[], nets: any[]}>} partsList
+ */
+export function mergeNetlistParts(partsList) {
+  const compByDes = new Map();
+  const netMap = new Map();
+  for (const parts of partsList) {
+    for (const c of parts.components ?? []) {
+      if (!c.designator) continue;
+      if (!compByDes.has(c.designator)) compByDes.set(c.designator, c);
+    }
+    for (const n of parts.nets ?? []) {
+      if (!netMap.has(n.name)) netMap.set(n.name, { name: n.name, pins: [] });
+      const target = netMap.get(n.name);
+      for (const p of n.pins ?? []) {
+        if (!target.pins.some((x) => x.designator === p.designator && x.pin === p.pin)) target.pins.push(p);
+      }
+    }
+  }
+  return { components: [...compByDes.values()], nets: [...netMap.values()] };
+}
+
 // ---- 编排 ----
 
 /**
@@ -225,13 +308,24 @@ export async function collectSnapshot(exe, sessionId, opts = {}) {
     snap.client = { version: meta.version };
   }
 
-  const nl = await invoke('netlist', CODE_NETLIST);
-  if (nl?.text) {
-    try {
-      const parts = netlistToParts(nl.text);
-      snap.components = parts.components;
-      snap.nets = parts.nets;
-    } catch (e) { errors.push(`netlist-parse: ${e.message}`); }
+  // 遍历所有原理图采集网表 + ERC（网表/ERC 为当前激活原理图作用域，多原理图须逐图采集合并）
+  const allSch = await invoke('schematics', CODE_COLLECT_ALL_SCHEMATICS);
+  if (allSch?.results) {
+    const partsList = [];
+    const ercItems = [];
+    for (const r of allSch.results) {
+      if (r.skipped) { errors.push(`schematic ${r.schName}: 跳过（${r.skipped}）`); continue; }
+      if (r.consistent && r.consistent.ok === false) errors.push(`schematic ${r.schName}: 画布一致性屏障不可用，结果可能滞后`);
+      if (r.netlistText) {
+        try { partsList.push(netlistToParts(r.netlistText)); }
+        catch (e) { errors.push(`netlist-parse ${r.schName}: ${e.message}`); }
+      }
+      if (Array.isArray(r.erc)) ercItems.push(...r.erc);
+    }
+    const merged = mergeNetlistParts(partsList);
+    snap.components = merged.components;
+    snap.nets = merged.nets;
+    snap.erc = mapErc(ercItems);
   }
 
   const bom = await invoke('bom', CODE_BOM);
@@ -242,23 +336,23 @@ export async function collectSnapshot(exe, sessionId, opts = {}) {
     for (const bc of bomComps) {
       const c = byDes.get(bc.designator);
       if (c) {
-        c.value = c.value ?? bc.value;
+        c.value = (c.value === undefined || c.value === null) ? bc.value : c.value;
         c.footprint = c.footprint ?? bc.footprint;
-        c.manufacturerPart = bc.manufacturerPart;
+        c.manufacturerPart = c.manufacturerPart ?? bc.manufacturerPart;
       } else {
         snap.components.push(bc);
       }
     }
   }
 
-  const erc = await invoke('erc', CODE_ERC);
-  if (erc) {
-    if (erc.consistent && erc.consistent.ok === false) errors.push('erc: 画布一致性屏障不可用（原理图未激活？），结果可能滞后');
-    snap.erc = mapErc(erc.items);
+  // DRC 依赖 PCB 画布：尽力激活，空板/无 PCB 时跳过
+  const actPcb = await invoke('activate_pcb', CODE_ACTIVATE_PCB);
+  if (actPcb && actPcb.activated) {
+    const drc = await invoke('drc', CODE_DRC);
+    if (drc) snap.drc = mapDrc(flattenDrc(drc.tree));
+  } else {
+    errors.push(`drc: PCB 画布未激活（${actPcb?.reason ?? 'unknown'}），跳过 DRC`);
   }
-
-  const drc = await invoke('drc', CODE_DRC);
-  if (drc) snap.drc = mapDrc(flattenDrc(drc.tree));
 
   return { snapshot: snap, errors, raw };
 }

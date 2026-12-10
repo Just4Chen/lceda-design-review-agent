@@ -83,19 +83,20 @@ test('netlistToParts: 真实 JLCEDA 结构（对象键 components + pinInfoMap�
   assert.ok(!nets.some((n) => n.name === ''));
 });
 
-test('collectSnapshot: 注入 fake run 全流程合并（网表为主、BOM 补属性）', async () => {
+test('collectSnapshot: 注入 fake run 全流程合并（多原理图迭代、网表为主、BOM 补属性）', async () => {
+  const nlText = JSON.stringify({ components: { gge1: { props: { Designator: 'R1', Value: '10k', FootprintName: 'R0603' }, pinInfoMap: { 1: { number: '1', net: 'VCC' } } } } });
   const responses = {
     meta: { project: { uuid: 'p1', name: 'demo' }, schematics: [{ name: 'S1', pages: ['P1'] }], version: '4.1.128' },
-    netlist: { text: JSON.stringify({ components: { gge1: { props: { Designator: 'R1', Value: '10k', FootprintName: 'R0603' }, pinInfoMap: { 1: { number: '1', net: 'VCC' } } } } }) },
+    schematics: { results: [{ schName: 'S1', pageName: 'P1', consistent: { ok: true }, netlistText: nlText, erc: [{ type: 'warn', rule: 'ATTRMATCHCODE', primitives: [1] }] }] },
     bom: { csv: '位号,值,封装\nR1,10k,R0603\n' },
-    erc: { consistent: { ok: true }, items: [{ type: 'warn', rule: 'ATTRMATCHCODE', primitives: [1] }] },
     drc: { tree: [{ ruleName: 'clearance', explanation: 'x', errorType: 'error' }] },
+    activate_pcb: { activated: true, pcbName: 'PCB1' },
   };
   const fakeRun = async (_exe, args) => {
     const code = args[args.indexOf('--code') + 1];
     const name = code.includes('getBomFile') ? 'bom'
-      : code.includes('getNetlist') ? 'netlist'
-      : code.includes('sch_Drc') ? 'erc'
+      : code.includes('getAllSchematicsInfo') && code.includes('getNetlist') ? 'schematics'
+      : code.includes('getAllPcbsInfo') ? 'activate_pcb'
       : code.includes('pcb_Drc') ? 'drc' : 'meta';
     return { ok: true, value: responses[name] };
   };
@@ -107,6 +108,17 @@ test('collectSnapshot: 注入 fake run 全流程合并（网表为主、BOM 补�
   assert.equal(snapshot.nets[0].name, 'VCC');
   assert.equal(snapshot.erc[0].severity, 'warning');
   assert.equal(snapshot.drc[0].severity, 'error');
+});
+
+test('mergeNetlistParts: 跨原理图元件去重、网络合并', async () => {
+  const { mergeNetlistParts } = await import('../src/collect.js');
+  const merged = mergeNetlistParts([
+    { components: [{ designator: 'R1', value: '10k' }], nets: [{ name: 'VCC', pins: [{ designator: 'R1', pin: '1' }] }] },
+    { components: [{ designator: 'R1', value: '10k' }, { designator: 'C1', value: '100nF' }], nets: [{ name: 'VCC', pins: [{ designator: 'C1', pin: '1' }] }] },
+  ]);
+  assert.equal(merged.components.length, 2); // R1 去重
+  const vcc = merged.nets.find((n) => n.name === 'VCC');
+  assert.equal(vcc.pins.length, 2); // R1.1 + C1.1 合并
 });
 
 test('collectSnapshot: 单步失败不中断，错误如实记录', async () => {
