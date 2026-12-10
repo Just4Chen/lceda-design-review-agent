@@ -5,3 +5,4 @@ import '../tests/detect.test.js';
 import '../tests/rules.test.js';
 import '../tests/report.test.js';
 import '../tests/review.test.js';
+import '../tests/collect.test.js';
