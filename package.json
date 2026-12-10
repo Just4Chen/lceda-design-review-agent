@@ -6,10 +6,12 @@
   "license": "MIT",
   "engines": { "node": ">=20" },
   "scripts": {
-    "test": "node --test tests/",
+    "test": "node --test tests/cli.test.js tests/detect.test.js tests/rules.test.js tests/report.test.js tests/review.test.js tests/collect.test.js tests/revise.test.js tests/t2-review.test.js",
     "test:local": "node scripts/test-all.mjs",
     "test:t1": "node --test tests/t1-smoke.test.js",
     "test:t2": "node --test tests/t2-review.test.js",
-    "test:t3": "node --test tests/t3-revise.test.js"
+    "test:t3": "node --test tests/t3-revise.test.js",
+    "test:live": "node --test tests/t1-smoke.test.js tests/t3-revise.test.js",
+    "review": "node scripts/review.mjs"
   }
 }

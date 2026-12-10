@@ -54,30 +54,41 @@ node scripts/review.mjs --path "C:/Users/<you>/Documents/LCEDA-Pro/projects/<工
 AI 解读层：把产出的 `ai-prompt.txt` 交给宿主模型（DSH 等），输出经 `src/review.js` 的
 `parseModelJson` + `validateAiReview` 校验后并入报告。详见 [skill/SKILL.md](skill/SKILL.md)。
 
-## 测试案例（≥3，可运行）
+## 测试案例（≥3，可运行，均已实测通过）
 
-| 案例 | 内容 | 预期结果 |
-| --- | --- | --- |
-| T1 冒烟 | 客户端探测 + doctor + 会话开闭 | 检测到 V4.1.70+ 客户端，会话正常创建与销毁 |
-| T2 缺陷审查 | 对植入缺陷的夹具工程执行完整审查 | 报告命中全部植入缺陷（缺封装/ERC/DRC 等），无误报关键项 |
-| T3 增量改版 | 自然语言变更（如修改阻值/增加去耦电容）→ 复检 | 变更精准落地、锁定约束保留、复检通过、差异报告正确 |
+| 案例 | 命令 | 内容 | 预期结果 | 依赖 |
+| --- | --- | --- | --- | --- |
+| T1 冒烟 | `npm run test:t1` | 客户端探测 + doctor + 会话开闭 | 3/3：检测到 V4.1.70+，会话创建/销毁正常 | 需客户端 |
+| T2 缺陷审查 | `npm run test:t2` | 真实夹具完整审查流水线 | 5/5：命中 R2 缺值/3V3去耦/18ERC，关键项无误报 | 离线（真实样本） |
+| T3 增量改版 | `npm run test:t3` | 修复 R2 缺值→复检消失→还原 | 6/6：差异仅1项、锁定U1保留、复检缺陷消失 | 需客户端+夹具 |
 
-运行方式与预期输出详见 [docs/验收表.md](docs/验收表.md)。
+```bash
+npm test          # 默认：56 单测 + T2 离线审查（无需客户端，评委可直接复现）
+npm run test:live # T1 + T3 在线测试（需 V4.1.70+ 客户端）
+```
 
-## 仓库结构（规划）
+运行方式与预期输出详见 [docs/验收表.md](docs/验收表.md)；夹具生成见 [tests/fixtures/README.md](tests/fixtures/README.md)。
+
+## 仓库结构
 
 ```
 ├── skill/SKILL.md        # DSH / SKILL.md 兼容宿主的技能入口
 ├── src/
-│   ├── cli.js            # lceda-pro CLI 封装（JSON envelope / ok 校验）
-│   ├── detect.js         # 客户端探测
-│   ├── collect.js        # 工程数据采集（invoke + Source API）
-│   ├── rules/            # 确定性规则检查引擎
-│   ├── review.js         # AI 审查层（模型无关提示词与结构化输出）
-│   ├── revise.js         # 增量改版（Source API 补丁 + 等待屏障）
+│   ├── cli.js            # lceda-pro CLI 封装（JSON envelope / ok 校验 / 环境污染清理）
+│   ├── detect.js         # 客户端探测 + 版本门槛
+│   ├── schema.js         # 归一化数据模型（ProjectSnapshot / Finding）
+│   ├── collect.js        # 工程数据采集（多原理图迭代 + 渲染等待 + 离线组装）
+│   ├── rules/index.js    # 确定性规则引擎（BOM/去耦/ERC/DRC/DFM）
+│   ├── review.js         # AI 审查层（模型无关提示词 + JSON提取 + schema校验）
+│   ├── revise.js         # 增量改版（计划校验/锁定约束/Source执行/差异核验）
 │   └── report.js         # Markdown / JSON 报告
-├── tests/                # node:test 测试案例与夹具工程
-└── docs/                 # 立项书、验收表、开发记录
+├── scripts/
+│   ├── review.mjs        # 一键在线审查主入口
+│   ├── make-fixture.mjs  # 真实夹具工程生成（a/b/fix/c/dump）
+│   └── test-all.mjs      # 单进程测试运行器（受限沙箱用）
+├── tests/                # T1/T2/T3 + 单测；fixtures/ 真实采集样本
+├── third_party/          # 官方探测脚本（Apache-2.0 署名）
+└── docs/                 # 立项书/验收表/API笔记/模型验证记录/演示脚本/提交清单
 ```
 
 ## 开发记录
