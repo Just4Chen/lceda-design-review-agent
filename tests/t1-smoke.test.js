@@ -37,5 +37,7 @@ test('T1.3 会话生命周期：open(headless) → list → close(--destroy)', a
   }
   const after = assertOk(await runCli(exe, ['session', 'list'], { timeoutMs: 60_000 }), 'session list(after)');
   const sessions = Array.isArray(after) ? after : (after.sessions ?? []);
-  assert.ok(!sessions.some((s) => (s.sessionId ?? s.id) === sid), 'close 后会话应消失');
+  const mine = sessions.find((s) => (s.sessionId ?? s.id) === sid);
+  // 4.1.128 语义：close --destroy 结束会话，条目可能保留但 status=closed；abort 才从列表移除。
+  assert.ok(!mine || mine.status === 'closed', `close 后会话应消失或标记 closed，实际：${JSON.stringify(mine)}`);
 });
