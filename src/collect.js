@@ -88,8 +88,8 @@ export function mapDrc(violations) {
   }));
 }
 
-/** 极简 CSV 解析（支持引号包裹、转义双引号、CRLF） */
-export function parseCsv(text) {
+/** 极简分隔文本解析（支持引号包裹、转义双引号、CRLF；delimiter 默认逗号） */
+export function parseDelimited(text, delimiter = ',') {
   const rows = [];
   let row = [], field = '', inQ = false;
   const s = String(text ?? '');
@@ -100,7 +100,7 @@ export function parseCsv(text) {
         if (s[i + 1] === '"') { field += '"'; i++; } else inQ = false;
       } else field += c;
     } else if (c === '"') inQ = true;
-    else if (c === ',') { row.push(field); field = ''; }
+    else if (c === delimiter) { row.push(field); field = ''; }
     else if (c === '\n' || c === '\r') {
       if (c === '\r' && s[i + 1] === '\n') i++;
       row.push(field); field = '';
@@ -113,6 +113,9 @@ export function parseCsv(text) {
   return rows;
 }
 
+/** 逗号 CSV 解析（保留向后兼容） */
+export function parseCsv(text) { return parseDelimited(text, ','); }
+
 const HEADER_ALIASES = {
   designator: ['designator', 'ref', 'refdes', 'reference', '位号', '元件位号'],
   value: ['value', '值', '阻值', '容值', '参数'],
@@ -120,9 +123,16 @@ const HEADER_ALIASES = {
   manufacturerPart: ['manufacturer part', 'manufacturerpart', 'mpn', '制造商编号', '供应商编号'],
 };
 
-/** BOM CSV → 归一化 components（按表头别名映射，未知列忽略） */
-export function bomToComponents(csv) {
-  const rows = parseCsv(csv);
+/**
+ * BOM → 归一化 components。
+ * 真实导出（4.1.128 实测）为 **TSV**，且同值同封装元件位号分组（如 "R1,R3"）。
+ * 自动识别分隔符（表头含制表符→TSV，否则逗号），按表头别名映射，展开分组位号。
+ */
+export function bomToComponents(bomText) {
+  const text = String(bomText ?? '');
+  const firstLine = text.split(/\r?\n/, 1)[0] ?? '';
+  const delimiter = firstLine.includes('\t') ? '\t' : ',';
+  const rows = parseDelimited(text, delimiter);
   if (rows.length < 2) return [];
   const header = rows[0].map((h) => h.trim().toLowerCase());
   const idx = {};
@@ -130,41 +140,53 @@ export function bomToComponents(csv) {
     idx[key] = header.findIndex((h) => aliases.includes(h));
   }
   if (idx.designator === -1) return [];
-  return rows.slice(1).map((r) => ({
-    designator: (r[idx.designator] ?? '').trim(),
-    value: idx.value >= 0 ? (r[idx.value] ?? '').trim() : undefined,
-    footprint: idx.footprint >= 0 ? (r[idx.footprint] ?? '').trim() : undefined,
-    manufacturerPart: idx.manufacturerPart >= 0 ? (r[idx.manufacturerPart] ?? '').trim() : undefined,
-  })).filter((c) => c.designator);
+  const out = [];
+  for (const r of rows.slice(1)) {
+    const desField = (r[idx.designator] ?? '').trim();
+    if (!desField) continue;
+    const value = idx.value >= 0 ? (r[idx.value] ?? '').trim() : undefined;
+    const footprint = idx.footprint >= 0 ? (r[idx.footprint] ?? '').trim() : undefined;
+    const manufacturerPart = idx.manufacturerPart >= 0 ? (r[idx.manufacturerPart] ?? '').trim() : undefined;
+    // 展开分组位号（"R1,R3" → R1、R3），保留各自属性
+    for (const d of desField.split(/[,，\s]+/).map((x) => x.trim()).filter(Boolean)) {
+      out.push({ designator: d, value, footprint, manufacturerPart });
+    }
+  }
+  return out;
 }
 
 /**
  * JLCEDA 网表 JSON → {components, nets}。
- * 格式：components[].pins 携带连接关系（无顶层 nets）。字段名做防御性别名兼容，
- * 实际字段以真实工程样本核对后收紧（见 docs/api-notes.md 待勘察项）。
+ * 真实结构（4.1.128 实测，见 tests/fixtures/fixture-netlist.json）：
+ *   { version, projectId, components: { "gge<N>": { props, pinInfoMap } }, ... }
+ *   - components 是以 Unique ID 为键的对象（非数组）
+ *   - props.Designator / props.Value / props.FootprintName / props['Manufacturer Part']
+ *   - pinInfoMap: { "<pinNumber>": { name, number, net } }，net 为空表示未连接
+ *   - 无顶层 nets，网络由引脚 net 聚合而来
  */
 export function netlistToParts(json) {
   const data = typeof json === 'string' ? JSON.parse(json) : json;
-  const comps = Array.isArray(data?.components) ? data.components : [];
+  const compMap = data?.components;
+  const entries = Array.isArray(compMap)
+    ? compMap.map((c, i) => [String(i), c])
+    : Object.entries(compMap ?? {});
   const components = [];
   const netMap = new Map();
-  const pick = (obj, keys) => {
-    for (const k of keys) if (obj?.[k] !== undefined && obj[k] !== null && obj[k] !== '') return obj[k];
-    return undefined;
-  };
-  for (const c of comps) {
-    const designator = String(pick(c, ['designator', 'ref', 'refDes', 'refdes', 'name']) ?? '');
+  for (const [, c] of entries) {
+    const props = c?.props ?? {};
+    const designator = String(props.Designator ?? props.designator ?? '');
     components.push({
       designator,
-      value: pick(c, ['value', 'Value']),
-      footprint: pick(c, ['footprint', 'package', 'Footprint']),
+      value: props.Value ?? props.value,
+      footprint: props.FootprintName ?? props.footprint,
+      manufacturerPart: props['Manufacturer Part'] ?? props.manufacturerPart,
     });
-    for (const p of Array.isArray(c.pins) ? c.pins : []) {
-      const net = pick(p, ['net', 'netName', 'netname', 'name']);
-      const pin = pick(p, ['pin', 'number', 'pinNumber', 'id']);
-      if (!net) continue;
+    const pinInfoMap = c?.pinInfoMap ?? {};
+    for (const p of Object.values(pinInfoMap)) {
+      const net = p?.net;
+      if (!net) continue; // 未连接引脚不计入网络
       if (!netMap.has(net)) netMap.set(net, { name: String(net), pins: [] });
-      netMap.get(net).pins.push({ designator, pin: String(pin ?? '') });
+      netMap.get(net).pins.push({ designator, pin: String(p.number ?? p.name ?? '') });
     }
   }
   return { components, nets: [...netMap.values()] };
@@ -239,4 +261,45 @@ export async function collectSnapshot(exe, sessionId, opts = {}) {
   if (drc) snap.drc = mapDrc(flattenDrc(drc.tree));
 
   return { snapshot: snap, errors, raw };
+}
+
+/**
+ * 从已采集的原始样本离线组装快照（无需客户端），复用与在线采集相同的映射。
+ * 用途：可复现测试（T2）、对导出样本做审查、评委离线复现。
+ * @param {{netlistText?: string, bomText?: string, ercItems?: any[], drcTree?: any,
+ *          project?: object, client?: object, schematics?: any[]}} captured
+ * @returns {{snapshot: object, errors: string[]}}
+ */
+export function snapshotFromCaptured(captured = {}) {
+  const errors = [];
+  const snap = emptySnapshot(captured.project?.name ?? 'captured');
+  snap.project = { ...snap.project, ...(captured.project ?? {}) };
+  snap.client = captured.client ?? {};
+  snap.schematics = captured.schematics ?? [];
+
+  if (captured.netlistText) {
+    try {
+      const parts = netlistToParts(captured.netlistText);
+      snap.components = parts.components;
+      snap.nets = parts.nets;
+    } catch (e) { errors.push(`netlist-parse: ${e.message}`); }
+  }
+  if (captured.bomText) {
+    const bomComps = bomToComponents(captured.bomText);
+    const byDes = new Map(snap.components.map((c) => [c.designator, c]));
+    for (const bc of bomComps) {
+      const c = byDes.get(bc.designator);
+      if (c) {
+        // 网表值优先；网表为空字符串（缺值缺陷）时不被 BOM 覆盖
+        c.value = (c.value === undefined || c.value === null) ? bc.value : c.value;
+        c.footprint = c.footprint ?? bc.footprint;
+        c.manufacturerPart = c.manufacturerPart ?? bc.manufacturerPart;
+      } else {
+        snap.components.push(bc);
+      }
+    }
+  }
+  if (captured.ercItems) snap.erc = mapErc(captured.ercItems);
+  if (captured.drcTree) snap.drc = mapDrc(flattenDrc(captured.drcTree));
+  return { snapshot: snap, errors };
 }

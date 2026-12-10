@@ -39,7 +39,7 @@ test('parseCsv: 引号/转义/逗号/CRLF', () => {
   assert.deepEqual(rows, [['a', 'b'], ['x,1', 'he said "hi"']]);
 });
 
-test('bomToComponents: 中英文表头别名映射', () => {
+test('bomToComponents: 中英文表头别名映射（逗号 CSV）', () => {
   const csv = '位号,值,封装,制造商编号\nR1,10k,R0603,ABC123\nU1,NE555,DIP-8,\n';
   const comps = bomToComponents(csv);
   assert.equal(comps.length, 2);
@@ -48,24 +48,45 @@ test('bomToComponents: 中英文表头别名映射', () => {
   assert.equal(bomToComponents('无关列\nx').length, 0);
 });
 
-test('netlistToParts: components[].pins → 网络分组', () => {
+test('bomToComponents: 真实 TSV + 分组位号展开（R1,R3 → 两个元件）', () => {
+  const tsv = 'No.\tQuantity\tComment\tDesignator\tFootprint\tValue\tManufacturer Part\n'
+    + '1\t1\tCC0603\tC1\tC0603\t100nF\tCC0603KRX7R9BB104\n'
+    + '2\t2\t10kΩ\tR1,R3\tR0603\t10kΩ\t0603WAF1002T5E\n'
+    + '3\t1\t0603WAF\tR2\tR0603\t\t0603WAF1002T5E\n';
+  const comps = bomToComponents(tsv);
+  assert.equal(comps.length, 4); // C1 + R1 + R3 + R2
+  const r1 = comps.find((c) => c.designator === 'R1');
+  const r3 = comps.find((c) => c.designator === 'R3');
+  assert.equal(r1.value, '10kΩ');
+  assert.equal(r3.value, '10kΩ'); // 分组展开后各自继承值
+  const r2 = comps.find((c) => c.designator === 'R2');
+  assert.equal(r2.value, ''); // 缺值缺陷保留
+});
+
+test('netlistToParts: 真实 JLCEDA 结构（对象键 components + pinInfoMap）', () => {
   const json = JSON.stringify({
-    components: [
-      { designator: 'U1', value: 'NE555', footprint: 'DIP-8', pins: [{ pin: '8', net: 'VCC' }, { pin: '1', net: 'GND' }] },
-      { designator: 'C1', value: '100nF', pins: [{ pin: '1', net: 'VCC' }, { pin: '2', net: 'GND' }] },
-    ],
+    version: '2.0.0',
+    components: {
+      gge1: { props: { Designator: 'U1', FootprintName: 'SOP-8', 'Manufacturer Part': 'NE555' },
+        pinInfoMap: { 8: { number: '8', net: 'VCC' }, 1: { number: '1', net: 'GND' }, 2: { number: '2', net: '' } } },
+      gge5: { props: { Designator: 'C1', Value: '100nF', FootprintName: 'C0603' },
+        pinInfoMap: { 1: { number: '1', net: 'VCC' }, 2: { number: '2', net: 'GND' } } },
+    },
   });
   const { components, nets } = netlistToParts(json);
   assert.equal(components.length, 2);
+  assert.equal(components[0].footprint, 'SOP-8'); // 用 FootprintName 而非 uuid
   const vcc = nets.find((n) => n.name === 'VCC');
   assert.equal(vcc.pins.length, 2);
   assert.ok(vcc.pins.some((p) => p.designator === 'C1'));
+  // 空 net 引脚不计入网络
+  assert.ok(!nets.some((n) => n.name === ''));
 });
 
 test('collectSnapshot: 注入 fake run 全流程合并（网表为主、BOM 补属性）', async () => {
   const responses = {
     meta: { project: { uuid: 'p1', name: 'demo' }, schematics: [{ name: 'S1', pages: ['P1'] }], version: '4.1.128' },
-    netlist: { text: JSON.stringify({ components: [{ designator: 'R1', pins: [{ pin: '1', net: 'VCC' }] }] }) },
+    netlist: { text: JSON.stringify({ components: { gge1: { props: { Designator: 'R1', Value: '10k', FootprintName: 'R0603' }, pinInfoMap: { 1: { number: '1', net: 'VCC' } } } } }) },
     bom: { csv: '位号,值,封装\nR1,10k,R0603\n' },
     erc: { consistent: { ok: true }, items: [{ type: 'warn', rule: 'ATTRMATCHCODE', primitives: [1] }] },
     drc: { tree: [{ ruleName: 'clearance', explanation: 'x', errorType: 'error' }] },

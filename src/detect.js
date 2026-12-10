@@ -70,12 +70,13 @@ export function evaluateDetection(det) {
  *   runner 可注入（测试用）：(cmd, args, opts) => Promise<stdout string>
  */
 export async function detect(opts = {}) {
-  const { noProbe = false, timeoutMs = 60_000, runner = defaultRunner } = opts;
+  const { noProbe = false, timeoutMs = 60_000, probeTimeoutSec = 15, runner = defaultRunner } = opts;
   const args = process.platform === 'win32'
     ? ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(DETECTOR_DIR, 'detect-easyeda-cli.ps1')]
     : [path.join(DETECTOR_DIR, 'detect-easyeda-cli.sh')];
   const cmd = process.platform === 'win32' ? 'powershell.exe' : 'bash';
   if (noProbe) args.push(process.platform === 'win32' ? '-NoProbe' : '--no-probe');
+  args.push(process.platform === 'win32' ? '-Timeout' : '--timeout', String(probeTimeoutSec));
   const stdout = await runner(cmd, args, { timeoutMs });
   let det;
   try {

@@ -6,3 +6,4 @@ import '../tests/rules.test.js';
 import '../tests/report.test.js';
 import '../tests/review.test.js';
 import '../tests/collect.test.js';
+import '../tests/t2-review.test.js';
