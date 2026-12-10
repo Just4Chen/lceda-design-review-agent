@@ -46,8 +46,43 @@
 - 画布/网表/DRC：`sch_Document.waitForAllDocsConsistent({timeoutMs})`（仅原理图编辑器激活时可用）
 - 工程树：`dmt_Project.waitForReady(uuid?)`；文档加载：`dmt_EditorControl.waitForDocumentReady(tabId)`
 
+## 关键时序发现（4.1.128 实测，采集模块据此设计）
+
+1. **工程就绪轮询**：`open --path` 打开工程后异步加载，`getCurrentProjectInfo()` 初期返回空对象、
+   `getAllSchematicsInfo()` 返回空数组。须轮询 `getCurrentProjectInfo` 直到拿到 uuid，再 `waitForReady`，
+   再读图页（最多 ~15s）。单次 `waitForReady` 在 fresh open 后会返回 false。
+2. **多原理图迭代**：网表/ERC 是**当前激活原理图作用域**。多原理图工程须逐个 `openDocument` 激活后采集再合并
+   （元件按位号去重、网络按名合并引脚）。只读 schs[0] 会漏掉其它图的元件。
+3. **画布读模型渲染等待**：`openDocument` + `waitForDocumentReady` 后，画布读模型仍**异步构建**。
+   `waitForAllDocsConsistent` 立即返回（不等渲染），此时 `getNetlist`/`getAllPrimitiveId`/`sch_Drc.check` 读到空。
+   须显式延时 ~3s（`sys_Timer.setTimeoutTimer`）待读模型构建，网表为空时再重试一次。
+   —— 这是 fresh 会话从磁盘加载工程时网表为空的根因；Source 写入会增量触发读模型，故编辑会话内即时可读。
+4. **Source vs 画布**：`sch_SourcePrimitiveComponent.get`（按 designator/primitiveId）在 fresh headless 会话即可读
+   （源模型已加载），但返回的 pins 只含几何（pinNumber/pinName/x/y）**不含 net**；网络连接须靠画布网表。
+   `SCH_SourceNetlist.getNetlistInRegion` 标注 alpha 且运行时"尚未实现"，不可用。
+5. **会话稳定性**：headless 会话偶发 SESSION_NOT_FOUND（尤其长 invoke 前）；最小 open→invoke→close 稳定。
+   采集编排每步独立容错，失败记录不中断。
+
+## 已勘察 API（实测可用）
+
+- 工程：`dmt_Project.createProject/openProject/getCurrentProjectInfo/getProjectInfo/waitForReady`
+- 图页：`dmt_Schematic.createSchematic/getAllSchematicsInfo/getAllSchematicPagesInfo/getSchematicInfo`
+- 激活：`dmt_EditorControl.openDocument(uuid)/waitForDocumentReady(tabId)`
+- 器件搜索：`lib_Device.search(key,...)`（本地模糊）、`getByLcscIds('C25804')`（精确，单个C编号）、`searchByProperties`
+  —— `batchSearchDevices` 在半离线匿名会话返回异常形状，改用 search/getByLcscIds
+- 放置：`sch_SourcePrimitiveComponent.add({libraryUuid,name,x,y,designator})` → {primitiveId,designator}
+- 网络符号：`sch_SourcePrimitiveComponent.addNetFlag({type:'Power'|'Ground',net,x,y})`（枚举值是 Power/Ground 非 POWER）
+- 布线：`sch_SourcePrimitiveWire.add({line:[[x,y],...],net?})`（逐段原样写入，连通由调用方保证，T型junction不自动合并）
+- 改值：`sch_SourcePrimitiveComponent.get` → 剔除保留键 → `update({properties})` 整表提交；位号用 update.designator
+  —— 位号唯一性强制：update 重复位号返回 DUPLICATE_DESIGNATOR（无法经稳定API植入重复位号）
+- 删除：`sch_SourcePrimitiveComponent.remove({primitiveId,withWires?})`
+- 引脚几何：`sch_SourcePin.getGeometry({primitiveId})` → [{pinNumber,pinName,x,y,side,length,bodyBBox}]
+- 网表：`sch_Netlist.getNetlist('JLCEDA')` → JSON文本（components对象键+pinInfoMap）；'Protel2' → 文本网表
+- BOM：`sch_ManufactureData.getBomFile(name,'csv')` → File（**TSV**，位号分组）
+- ERC：`sch_Drc.check(true,false,true)` → ISCH_DrcError[]（type/rule/primitives/net）
+- DRC：`pcb_Drc.check(true,false,true)` → 分组树；`getDrcResult()` 读最近结果
+- 落盘：`sch_SourceDocument.waitForPersistReady({projectId})`
+
 ## 待勘察（下一步）
-- JLCEDA 网表 JSON 的实际字段（需真实工程样本）
-- BOM CSV 默认列头（需真实导出样本）
-- 板级参数（层数/尺寸/板框）API：搜 `board`/`getBoardInfo`/PCB_Document
-- Source 元件读取：`sch_SourcePrimitiveComponent.get` 选项类型
+- 板级参数（层数/尺寸/板框）API：搜 `board`/`getBoardInfo`/PCB_Document（B4 在线DFM需要）
+- 增量改版（T3）：update/replace 保持器件身份，改前备份与改后复检闭环

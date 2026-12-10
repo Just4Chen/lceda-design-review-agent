@@ -35,13 +35,24 @@
 
 ## 安装与运行
 
-> 开发中，命令以仓库实际实现为准。
-
 ```bash
 git clone https://github.com/<your-name>/lceda-design-review-agent.git
 cd lceda-design-review-agent
-npm test          # 运行全部测试案例
+npm test          # 全部单元测试 + T2 离线真实夹具审查（无需客户端）
+npm run test:t1   # T1 冒烟（需本机 V4.1.70+ 客户端）
 ```
+
+### 在线审查一个工程（主入口）
+
+```bash
+node scripts/review.mjs --path "C:/Users/<you>/Documents/LCEDA-Pro/projects/<工程>/<工程>.eprj3"
+# 可选：--out <报告目录>  --visible（可见窗口）  
+# 产出：report.md / report.json / ai-prompt.txt / collect-raw.json
+# 退出码：有 error → 1（便于 CI 门禁），否则 0
+```
+
+AI 解读层：把产出的 `ai-prompt.txt` 交给宿主模型（DSH 等），输出经 `src/review.js` 的
+`parseModelJson` + `validateAiReview` 校验后并入报告。详见 [skill/SKILL.md](skill/SKILL.md)。
 
 ## 测试案例（≥3，可运行）
 
