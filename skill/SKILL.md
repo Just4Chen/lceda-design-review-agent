@@ -11,8 +11,8 @@ description: >-
 
 # 板鉴 · 设计审查与增量改版工作流
 
-> 状态：开发中（M1）。collect / revise 模块落地前，本 Skill 的对应步骤以
-> 官方 easyeda-cli skill 的原始命令手工执行；规则/报告/AI 解读层已可用。
+> 状态：M3 核心已落地。detect / collect / rules / report / review / revise 模块均已实现并实测：
+> T1 冒烟、T2 真实夹具审查、T3 增量改版闭环全部通过。主入口 `scripts/review.mjs`。
 
 ## 硬性规则
 
@@ -23,6 +23,8 @@ description: >-
 5. 只写入 `SYS_FileSystem.getProjectsPaths()` 允许的根目录。
 6. 结束时关闭自己创建的会话（`session close --session <id> --destroy`）；不动 origin:user 会话。
 7. Windows：调用 CLI 前清除 `ELECTRON_RUN_AS_NODE`（封装层已处理）；路径一律正斜杠。
+8. **画布读模型渲染等待**：`open --path` 后工程异步加载，须轮询 `getCurrentProjectInfo` 至拿到 uuid；
+   `openDocument`+`waitForDocumentReady` 后读模型仍异步构建，须显式延时 ~3s 再读网表/ERC，否则读到空（详见 docs/api-notes.md）。
 
 ## 工作流
 
@@ -40,14 +42,14 @@ node -e "import('./src/detect.js').then(async m => console.log(JSON.stringify(aw
 ```
 记录 sessionId。工程路径必须由用户提供，不得虚构。
 
-### 第 2 步 · 数据采集（collect，开发中）
-目标：产出归一化 ProjectSnapshot（src/schema.js）：
-- 工程/图页结构：`dmt_Project.getCurrentProjectInfo`、`dmt_Schematic.getAllSchematicsInfo`
-- 元件/BOM：Source get / 导出 BOM
-- 网表：导出 netlist（先 `waitForAllDocsConsistent`）
-- ERC/DRC：客户端检查结果读取
-- 板级参数：层数/尺寸/板框
-每项采集失败要显式记录，不得静默补空（规则引擎会报 data/no-components）。
+### 第 2 步 · 数据采集（collect，已实现 src/collect.js）
+`collectSnapshot(exe, sessionId)` 产出归一化 ProjectSnapshot（src/schema.js）：
+- 工程/图页：轮询 `getCurrentProjectInfo` 至就绪 → `getAllSchematicsInfo`
+- 多原理图迭代：逐图 `openDocument`+`waitForDocumentReady`+渲染等待(~3s) → `getNetlist('JLCEDA')` + `sch_Drc.check`，合并（元件按位号去重、网络按名合并）
+- BOM：`getBomFile('csv')`（TSV、位号分组）补充属性
+- DRC：激活 PCB 画布后 `pcb_Drc.check`（空板/无PCB跳过）
+每步失败显式记录到 errors，不静默补空（规则引擎会报 data/no-components）。
+离线复现路径：`snapshotFromCaptured({netlistText,bomText,ercItems})`（无需客户端）。
 
 ### 第 3 步 · 确定性规则检查
 ```bash
@@ -55,27 +57,37 @@ node -e "…runRules(snapshot)…"   # src/rules/index.js
 ```
 输出 Finding[]，按 severity 排序。此层零模型依赖，结果可单测复现。
 
-### 第 4 步 · AI 解读（review）
+### 第 4 步 · AI 解读（review，已实现 src/review.js）
 - 用 `buildReviewPrompt(report)` 生成提示词，交给当前宿主模型（或用户指定的厂商 API）。
 - `parseModelJson` + `validateAiReview` 校验输出；校验失败最多重试 2 次，仍失败则降级为"仅确定性报告"，并如实注明。
 - AI 只解读与建议，不裁决；不得虚构报告外缺陷。
 
-### 第 5 步 · 增量改版（revise，开发中，需用户确认）
-1. 把用户变更请求 + AI fixPlan 转成 RevisionPlan（操作列表 + 锁定约束清单）；
-2. 向用户展示计划，获得明确确认；
-3. 导出改前备份（网表/BOM/截图）；
-4. Source API 执行（update/updateAttribute/add…），逐项检查内层 ok；
-5. 等待屏障 → 复检（回到第 2–3 步）→ 生成差异报告（变更前后对比）；
+### 第 5 步 · 增量改版（revise，已实现 src/revise.js，需用户确认）
+1. 把用户变更请求 + AI fixPlan 转成 RevisionPlan（ops + lockedConstraints），schema 见 REVISION_PLAN_SCHEMA_DOC；
+2. `validateRevisionPlan(plan, beforeSnapshot)` 确定性校验（目标存在性、锁定约束拦截）；
+3. 向用户展示计划，获得明确确认；导出改前备份；
+4. `applyRevisionPlan(exe, sessionId, plan, identity, beforeSnapshot)`：Source API 执行（get→剔除保留键→update 整表 / add / remove），逐项检查内层 ok → `waitForPersistReady`；
+5. 自动复检采集 → `diffSnapshots` → `verifyDiffAgainstPlan`（核验无多余变更、锁定项保留）；
 6. 任何一步失败：停止、报告、不继续后续写操作。
+身份三元组 identity={projectId,schematicName,pageName}：按目标位号在各原理图 Source get 探测定位。
 
 ### 第 6 步 · 报告与清理
 - `buildReport` + `renderMarkdown` 输出 Markdown/JSON 到工程目录（允许根内）。
 - `session close --session <id> --destroy`。
 - 向用户汇报：版本、发现项统计、结论、产物路径、失败步骤（如有）。
 
+## 一键审查（主入口）
+
+```bash
+node scripts/review.mjs --path "<工程.eprj3>" [--out 目录] [--visible]
+# 产出 report.md / report.json / ai-prompt.txt / collect-raw.json；有 error 退出码 1
+```
+
 ## 测试
 
 ```bash
-npm test            # 常规环境
+npm test            # 全部单测 + T2 离线真实夹具审查（无需客户端）
 npm run test:local  # 受限沙箱（单进程）
+npm run test:t1     # T1 冒烟（需客户端）
+npm run test:t3     # T3 增量改版闭环（需客户端 + 夹具工程）
 ```
