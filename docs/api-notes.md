@@ -83,6 +83,10 @@
 - DRC：`pcb_Drc.check(true,false,true)` → 分组树；`getDrcResult()` 读最近结果
 - 落盘：`sch_SourceDocument.waitForPersistReady({projectId})`
 
-## 待勘察（下一步）
-- 板级参数（层数/尺寸/板框）API：搜 `board`/`getBoardInfo`/PCB_Document（B4 在线DFM需要）
-- 增量改版（T3）：update/replace 保持器件身份，改前备份与改后复检闭环
+## 待勘察 / 已知限制
+- **板级物理参数（B4 在线DFM）**：`DMT_Board.getBoardInfo`→IDMT_BoardItem 与 `DMT_Pcb.getPcbInfo`→IDMT_PcbItem
+  仅含结构链接（name/uuid/schematic/pcb/parentBoardName），**不含层数/尺寸/板框**。
+  物理参数须 PCB 画布 API（PCB_Document，需激活PCB+真实布局），PCB Source 属 alpha。
+  故 snap.board 在线暂不填充，DFM 板级规则（ruleBoard）由单测覆盖；列为现有限制，不依赖 alpha API。
+- 增量改版（T3）已实现并实测：update 整表提交保持器件身份，改前快照+改后复检+差异核验闭环。
+- 多模型验证：目前 1 家（Qwen qwen4-max）；接入模型无关，补其他厂商需 API key/宿主。
