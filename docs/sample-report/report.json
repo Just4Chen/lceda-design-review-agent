@@ -1,0 +1,446 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-10T06:34:03.520Z",
+  "project": {
+    "name": "/板鉴夹具_1796881064380",
+    "uuid": "296be137c6bc9479816eee2b6e59e1fa5079b9a078f2ba42f885adb4d184b771"
+  },
+  "client": {
+    "version": "4.1.128"
+  },
+  "verdict": "fail",
+  "summary": {
+    "total": 21,
+    "bySeverity": {
+      "error": 1,
+      "warning": 20,
+      "info": 0
+    },
+    "byCategory": {
+      "bom": 1,
+      "design": 2,
+      "erc": 18
+    }
+  },
+  "findings": [
+    {
+      "id": "bom/missing-value#1",
+      "ruleId": "bom/missing-value",
+      "severity": "error",
+      "category": "bom",
+      "title": "R2 缺少值（value）",
+      "detail": "无源器件必须标注值，否则 BOM 无法采购、电路无法复现。",
+      "evidence": [
+        "designator=R2",
+        "kind=resistor"
+      ],
+      "suggestion": "补充器件值（如 10kΩ / 100nF / 10µH）。",
+      "location": "R2"
+    },
+    {
+      "id": "design/missing-decoupling#2",
+      "ruleId": "design/missing-decoupling",
+      "severity": "warning",
+      "category": "design",
+      "title": "电源网络 3V3 上的 IC 无去耦电容",
+      "detail": "该网络连接了 1 个 IC 引脚，但未发现任何电容，可能导致电源噪声/复位异常。",
+      "evidence": [
+        "net=3V3",
+        "U1.4"
+      ],
+      "suggestion": "在每个 IC 电源引脚就近放置 100nF 去耦电容（容值按芯片手册）。",
+      "location": "3V3"
+    },
+    {
+      "id": "design/missing-decoupling#3",
+      "ruleId": "design/missing-decoupling",
+      "severity": "warning",
+      "category": "design",
+      "title": "电源网络 VCC 上的 IC 无去耦电容",
+      "detail": "该网络连接了 1 个 IC 引脚，但未发现任何电容，可能导致电源噪声/复位异常。",
+      "evidence": [
+        "net=VCC",
+        "U1.8"
+      ],
+      "suggestion": "在每个 IC 电源引脚就近放置 100nF 去耦电容（容值按芯片手册）。",
+      "location": "VCC"
+    },
+    {
+      "id": "erc/report#4",
+      "ruleId": "erc/report",
+      "severity": "warning",
+      "category": "erc",
+      "title": "ERC：SHOWDANDLING（涉及 1 个图元）",
+      "detail": "来自客户端 ERC 检查的原始结果。",
+      "evidence": [
+        "code=SHOWDANDLING",
+        "SHOWDANDLING（涉及 1 个图元）"
+      ]
+    },
+    {
+      "id": "erc/report#5",
+      "ruleId": "erc/report",
+      "severity": "warning",
+      "category": "erc",
+      "title": "ERC：SHOWDANDLING（涉及 1 个图元）",
+      "detail": "来自客户端 ERC 检查的原始结果。",
+      "evidence": [
+        "code=SHOWDANDLING",
+        "SHOWDANDLING（涉及 1 个图元）"
+      ]
+    },
+    {
+      "id": "erc/report#6",
+      "ruleId": "erc/report",
+      "severity": "warning",
+      "category": "erc",
+      "title": "ERC：OBJECTOUTSIDESHEET（涉及 1 个图元）",
+      "detail": "来自客户端 ERC 检查的原始结果。",
+      "evidence": [
+        "code=OBJECTOUTSIDESHEET",
+        "OBJECTOUTSIDESHEET（涉及 1 个图元）"
+      ]
+    },
+    {
+      "id": "erc/report#7",
+      "ruleId": "erc/report",
+      "severity": "warning",
+      "category": "erc",
+      "title": "ERC：OBJECTOUTSIDESHEET（涉及 1 个图元）",
+      "detail": "来自客户端 ERC 检查的原始结果。",
+      "evidence": [
+        "code=OBJECTOUTSIDESHEET",
+        "OBJECTOUTSIDESHEET（涉及 1 个图元）"
+      ]
+    },
+    {
+      "id": "erc/report#8",
+      "ruleId": "erc/report",
+      "severity": "warning",
+      "category": "erc",
+      "title": "ERC：OBJECTOUTSIDESHEET（涉及 1 个图元）",
+      "detail": "来自客户端 ERC 检查的原始结果。",
+      "evidence": [
+        "code=OBJECTOUTSIDESHEET",
+        "OBJECTOUTSIDESHEET（涉及 1 个图元）"
+      ]
+    },
+    {
+      "id": "erc/report#9",
+      "ruleId": "erc/report",
+      "severity": "warning",
+      "category": "erc",
+      "title": "ERC：OBJECTOUTSIDESHEET（涉及 1 个图元）",
+      "detail": "来自客户端 ERC 检查的原始结果。",
+      "evidence": [
+        "code=OBJECTOUTSIDESHEET",
+        "OBJECTOUTSIDESHEET（涉及 1 个图元）"
+      ]
+    },
+    {
+      "id": "erc/report#10",
+      "ruleId": "erc/report",
+      "severity": "warning",
+      "category": "erc",
+      "title": "ERC：OBJECTOUTSIDESHEET（涉及 1 个图元）",
+      "detail": "来自客户端 ERC 检查的原始结果。",
+      "evidence": [
+        "code=OBJECTOUTSIDESHEET",
+        "OBJECTOUTSIDESHEET（涉及 1 个图元）"
+      ]
+    },
+    {
+      "id": "erc/report#11",
+      "ruleId": "erc/report",
+      "severity": "warning",
+      "category": "erc",
+      "title": "ERC：OBJECTOUTSIDESHEET（涉及 1 个图元）",
+      "detail": "来自客户端 ERC 检查的原始结果。",
+      "evidence": [
+        "code=OBJECTOUTSIDESHEET",
+        "OBJECTOUTSIDESHEET（涉及 1 个图元）"
+      ]
+    },
+    {
+      "id": "erc/report#12",
+      "ruleId": "erc/report",
+      "severity": "warning",
+      "category": "erc",
+      "title": "ERC：OBJECTOUTSIDESHEET（涉及 1 个图元）",
+      "detail": "来自客户端 ERC 检查的原始结果。",
+      "evidence": [
+        "code=OBJECTOUTSIDESHEET",
+        "OBJECTOUTSIDESHEET（涉及 1 个图元）"
+      ]
+    },
+    {
+      "id": "erc/report#13",
+      "ruleId": "erc/report",
+      "severity": "warning",
+      "category": "erc",
+      "title": "ERC：OBJECTOUTSIDESHEET（涉及 1 个图元）",
+      "detail": "来自客户端 ERC 检查的原始结果。",
+      "evidence": [
+        "code=OBJECTOUTSIDESHEET",
+        "OBJECTOUTSIDESHEET（涉及 1 个图元）"
+      ]
+    },
+    {
+      "id": "erc/report#14",
+      "ruleId": "erc/report",
+      "severity": "warning",
+      "category": "erc",
+      "title": "ERC：OBJECTOUTSIDESHEET（涉及 1 个图元）",
+      "detail": "来自客户端 ERC 检查的原始结果。",
+      "evidence": [
+        "code=OBJECTOUTSIDESHEET",
+        "OBJECTOUTSIDESHEET（涉及 1 个图元）"
+      ]
+    },
+    {
+      "id": "erc/report#15",
+      "ruleId": "erc/report",
+      "severity": "warning",
+      "category": "erc",
+      "title": "ERC：OBJECTOUTSIDESHEET（涉及 1 个图元）",
+      "detail": "来自客户端 ERC 检查的原始结果。",
+      "evidence": [
+        "code=OBJECTOUTSIDESHEET",
+        "OBJECTOUTSIDESHEET（涉及 1 个图元）"
+      ]
+    },
+    {
+      "id": "erc/report#16",
+      "ruleId": "erc/report",
+      "severity": "warning",
+      "category": "erc",
+      "title": "ERC：OBJECTOUTSIDESHEET（涉及 1 个图元）",
+      "detail": "来自客户端 ERC 检查的原始结果。",
+      "evidence": [
+        "code=OBJECTOUTSIDESHEET",
+        "OBJECTOUTSIDESHEET（涉及 1 个图元）"
+      ]
+    },
+    {
+      "id": "erc/report#17",
+      "ruleId": "erc/report",
+      "severity": "warning",
+      "category": "erc",
+      "title": "ERC：OBJECTOUTSIDESHEET（涉及 1 个图元）",
+      "detail": "来自客户端 ERC 检查的原始结果。",
+      "evidence": [
+        "code=OBJECTOUTSIDESHEET",
+        "OBJECTOUTSIDESHEET（涉及 1 个图元）"
+      ]
+    },
+    {
+      "id": "erc/report#18",
+      "ruleId": "erc/report",
+      "severity": "warning",
+      "category": "erc",
+      "title": "ERC：OBJECTOUTSIDESHEET（涉及 1 个图元）",
+      "detail": "来自客户端 ERC 检查的原始结果。",
+      "evidence": [
+        "code=OBJECTOUTSIDESHEET",
+        "OBJECTOUTSIDESHEET（涉及 1 个图元）"
+      ]
+    },
+    {
+      "id": "erc/report#19",
+      "ruleId": "erc/report",
+      "severity": "warning",
+      "category": "erc",
+      "title": "ERC：OBJECTOUTSIDESHEET（涉及 1 个图元）",
+      "detail": "来自客户端 ERC 检查的原始结果。",
+      "evidence": [
+        "code=OBJECTOUTSIDESHEET",
+        "OBJECTOUTSIDESHEET（涉及 1 个图元）"
+      ]
+    },
+    {
+      "id": "erc/report#20",
+      "ruleId": "erc/report",
+      "severity": "warning",
+      "category": "erc",
+      "title": "ERC：ATTRMATCHCODE（涉及 2 个图元）",
+      "detail": "来自客户端 ERC 检查的原始结果。",
+      "evidence": [
+        "code=ATTRMATCHCODE",
+        "ATTRMATCHCODE（涉及 2 个图元）"
+      ]
+    },
+    {
+      "id": "erc/report#21",
+      "ruleId": "erc/report",
+      "severity": "warning",
+      "category": "erc",
+      "title": "ERC：CHECKFLOATPIN（涉及 8 个图元）",
+      "detail": "来自客户端 ERC 检查的原始结果。",
+      "evidence": [
+        "code=CHECKFLOATPIN",
+        "CHECKFLOATPIN（涉及 8 个图元）"
+      ]
+    }
+  ],
+  "aiReview": {
+    "overallAssessment": "工程判定为 fail：1 个 error（R2 缺阻值）阻断 BOM 采购与出图，必须优先修复；20 个 warning 中，3V3/VCC 两路电源均无去耦电容、8 个悬空引脚、2 处悬挂图元和属性不匹配直接影响电气可靠性与网表正确性，强烈建议修复；另有 14 处图元超出图纸边界，属图面规范问题。建议按 P0→P1→P2 顺序处理后重跑 ERC 复核。",
+    "prioritized": [
+      {
+        "findingId": "bom/missing-value#1",
+        "priority": "P0",
+        "rootCause": "R2 为电阻（kind=resistor）但 value 属性为空，通常是放置器件后未填写参数或复制器件时清空了值，导致 BOM 无法确定采购规格、电路无法复现。",
+        "fixPlan": "在原理图中双击 R2，根据其在电路中的功能确定阻值并填入 Value 属性；同时确认已分配封装（如 R0603）与精度/功率参数，更新 BOM 后重跑检查确认该 error 消除。",
+        "risk": "若凭空选值而未核对电路功能，可能导致电流/电平错误；选值须依据 R2 的实际连接与用途计算确认。"
+      },
+      {
+        "findingId": "erc/report#21",
+        "priority": "P1",
+        "rootCause": "客户端 ERC 报 CHECKFLOATPIN，涉及 8 个图元，存在未连接且未标记的引脚。",
+        "fixPlan": "打开 ERC 面板定位悬空引脚，逐一核对器件数据手册：必须连接的引脚补画连线到正确网络；确属 NC 的放置 No-Connect 标记；处理完重跑 ERC。",
+        "risk": "若把本应连接的引脚误标为 NC，会掩盖真实断连缺陷；CMOS 输入悬空可能引起振荡与功耗异常。"
+      },
+      {
+        "findingId": "design/missing-decoupling#2",
+        "priority": "P1",
+        "rootCause": "3V3 网络连接 U1.4 但全网无电容，遗漏去耦电容，易产生电源噪声、欠压复位。",
+        "fixPlan": "在 3V3 与 GND 间新增 100nF 陶瓷电容（X7R/X5R，C0603，耐压≥10V），靠近 U1.4 放置；编号填值分配封装，PCB 布局保证回路最短。",
+        "risk": "低。新增电容需同步进入 BOM 与 PCB 布局。"
+      },
+      {
+        "findingId": "design/missing-decoupling#3",
+        "priority": "P1",
+        "rootCause": "VCC 网络连接 U1.8 但全网无电容，另一路电源缺少本地去耦。",
+        "fixPlan": "在 VCC 与 GND 间新增 100nF 陶瓷电容（C0603，耐压按 VCC 电压 2 倍以上），靠近 U1.8；若为主电源入口另加 10µF bulk 储能；同步 PCB。",
+        "risk": "低。VCC 电压值报告未给出，电容耐压须先确认实际电压等级。"
+      },
+      {
+        "findingId": "erc/report#4",
+        "priority": "P1",
+        "rootCause": "SHOWDANDLING 悬挂对象：导线端点未接到引脚/网络或悬空标签。",
+        "fixPlan": "ERC 面板定位图元，残留导线/标签则删除；应连接的拖动端点落到目标引脚（开启栅格捕捉）；重跑 ERC。",
+        "risk": "删除前确认非有效连接，误删造成断网；修改后对比网表。"
+      },
+      {
+        "findingId": "erc/report#5",
+        "priority": "P1",
+        "rootCause": "第二处 SHOWDANDLING 悬挂图元，另一处端点悬空未形成电气连接。",
+        "fixPlan": "ERC 面板定位，判断残留对象（删除）或未完成连接（补齐）；与 #4 一并处理后重跑 ERC。",
+        "risk": "误删有效对象造成断网，处理后核对网表。"
+      },
+      {
+        "findingId": "erc/report#20",
+        "priority": "P1",
+        "rootCause": "ATTRMATCHCODE 器件属性与库编码不匹配，导致 BOM 与实际器件不符。",
+        "fixPlan": "定位图元核对 Value/Footprint/制造商料号与库编码；有意修改则更新器件编码或重新关联库；确认 BOM 一致后重跑 ERC。",
+        "risk": "重新关联库可能覆盖手工参数，操作前记录当前属性；替换器件须保证引脚定义一致。"
+      },
+      {
+        "findingId": "erc/report#6",
+        "priority": "P2",
+        "rootCause": "OBJECTOUTSIDESHEET 图元超出图纸边框，图面规范问题。",
+        "fixPlan": "定位图元移回边框内整理布线；确需更大画布则增大图幅；重跑 ERC。",
+        "risk": "低。移动时保持导线连接不断开。"
+      },
+      {
+        "findingId": "erc/report#7",
+        "priority": "P2",
+        "rootCause": "OBJECTOUTSIDESHEET 另一处图元越界。",
+        "fixPlan": "定位移回边框内，整理相邻连线，重跑 ERC。",
+        "risk": "低。保持电气连接不变。"
+      },
+      {
+        "findingId": "erc/report#8",
+        "priority": "P2",
+        "rootCause": "OBJECTOUTSIDESHEET 另一处图元越界。",
+        "fixPlan": "定位移回边框内，整理相邻连线，重跑 ERC。",
+        "risk": "低。保持电气连接不变。"
+      },
+      {
+        "findingId": "erc/report#9",
+        "priority": "P2",
+        "rootCause": "OBJECTOUTSIDESHEET 另一处图元越界。",
+        "fixPlan": "定位移回边框内，整理相邻连线，重跑 ERC。",
+        "risk": "低。保持电气连接不变。"
+      },
+      {
+        "findingId": "erc/report#10",
+        "priority": "P2",
+        "rootCause": "OBJECTOUTSIDESHEET 另一处图元越界。",
+        "fixPlan": "定位移回边框内，整理相邻连线，重跑 ERC。",
+        "risk": "低。保持电气连接不变。"
+      },
+      {
+        "findingId": "erc/report#11",
+        "priority": "P2",
+        "rootCause": "OBJECTOUTSIDESHEET 另一处图元越界。",
+        "fixPlan": "定位移回边框内，整理相邻连线，重跑 ERC。",
+        "risk": "低。保持电气连接不变。"
+      },
+      {
+        "findingId": "erc/report#12",
+        "priority": "P2",
+        "rootCause": "OBJECTOUTSIDESHEET 另一处图元越界。",
+        "fixPlan": "定位移回边框内，整理相邻连线，重跑 ERC。",
+        "risk": "低。保持电气连接不变。"
+      },
+      {
+        "findingId": "erc/report#13",
+        "priority": "P2",
+        "rootCause": "OBJECTOUTSIDESHEET 另一处图元越界。",
+        "fixPlan": "定位移回边框内，整理相邻连线，重跑 ERC。",
+        "risk": "低。保持电气连接不变。"
+      },
+      {
+        "findingId": "erc/report#14",
+        "priority": "P2",
+        "rootCause": "OBJECTOUTSIDESHEET 另一处图元越界。",
+        "fixPlan": "定位移回边框内，整理相邻连线，重跑 ERC。",
+        "risk": "低。保持电气连接不变。"
+      },
+      {
+        "findingId": "erc/report#15",
+        "priority": "P2",
+        "rootCause": "OBJECTOUTSIDESHEET 另一处图元越界。",
+        "fixPlan": "定位移回边框内，整理相邻连线，重跑 ERC。",
+        "risk": "低。保持电气连接不变。"
+      },
+      {
+        "findingId": "erc/report#16",
+        "priority": "P2",
+        "rootCause": "OBJECTOUTSIDESHEET 另一处图元越界。",
+        "fixPlan": "定位移回边框内，整理相邻连线，重跑 ERC。",
+        "risk": "低。保持电气连接不变。"
+      },
+      {
+        "findingId": "erc/report#17",
+        "priority": "P2",
+        "rootCause": "OBJECTOUTSIDESHEET 另一处图元越界。",
+        "fixPlan": "定位移回边框内，整理相邻连线，重跑 ERC。",
+        "risk": "低。保持电气连接不变。"
+      },
+      {
+        "findingId": "erc/report#18",
+        "priority": "P2",
+        "rootCause": "OBJECTOUTSIDESHEET 另一处图元越界。",
+        "fixPlan": "定位移回边框内，整理相邻连线，重跑 ERC。",
+        "risk": "低。保持电气连接不变。"
+      },
+      {
+        "findingId": "erc/report#19",
+        "priority": "P2",
+        "rootCause": "OBJECTOUTSIDESHEET 第 14 处越界，数量多提示整块电路可能画到边框外。",
+        "fixPlan": "连同其余 13 处一起排查：同一区块整体平移回图纸内或统一增大图幅（A4→A3）；重跑 ERC 确认清零，打印预览确认无裁切。",
+        "risk": "整体移动区块可能拉断跨区块导线，移动后核对网表。"
+      }
+    ],
+    "missingChecks": [
+      "R2 及其余无源器件的封装分配与焊盘规格是否与实际采购件一致",
+      "VCC 与 3V3 两路电源的电压等级、来源及相互关系（LDO/DCDC、上电时序）",
+      "U1 具体型号与数据手册要求：电源引脚定义、去耦推荐值、未用引脚处理",
+      "BOM 完整性：制造商料号、精度、功率、耐压等采购参数是否齐全",
+      "ERC 引脚类型矩阵（输出对输出、电源对输出冲突）人工复核",
+      "原理图到 PCB 网表同步与 PCB DRC（间距/线宽/过孔/丝印）出板前另行检查",
+      "夹具类板卡对外接口（连接器针序、电平匹配、防反接/ESD）结合用途确认"
+    ]
+  }
+}
