@@ -4,3 +4,4 @@ import '../tests/cli.test.js';
 import '../tests/detect.test.js';
 import '../tests/rules.test.js';
 import '../tests/report.test.js';
+import '../tests/review.test.js';
