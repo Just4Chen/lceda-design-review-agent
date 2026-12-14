@@ -7,6 +7,9 @@ Set-Location $repo
 chcp 65001 > $null
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
+$Host.UI.RawUI.WindowTitle = 'BoardReviewDemo'
+$doneFile = Join-Path $repo '.tmp\demo.done'
+Remove-Item $doneFile -ErrorAction SilentlyContinue
 
 # 自动发现夹具工程
 $projRoot = Join-Path $env:USERPROFILE 'Documents\LCEDA-Pro\projects'
@@ -51,3 +54,4 @@ Write-Host '#   github.com/Just4Chen/lceda-design-review-agent          #' -Fore
 Write-Host '#   #嘉立创EDA AI生态热身赛                                 #' -ForegroundColor Green
 Write-Host '############################################################' -ForegroundColor Green
 Start-Sleep -Seconds 6
+'done' | Set-Content $doneFile
